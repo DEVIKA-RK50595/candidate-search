@@ -64,6 +64,7 @@ public sealed class AuthAndCandidatesTests : IClassFixture<WebApplicationFactory
         Assert.Contains("devika@example.com", body);
         Assert.DoesNotContain("passwordHash", body, StringComparison.OrdinalIgnoreCase);
     }
+
     [Fact]
     public async Task Register_DuplicateEmail_ReturnsConflict()
     {
@@ -100,7 +101,8 @@ public sealed class AuthAndCandidatesTests : IClassFixture<WebApplicationFactory
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var body = await response.Content.ReadAsStringAsync();
-        Assert.Contains("devika@example.com", body);
+        Assert.DoesNotContain("devika@example.com", body);
+        Assert.Contains("nani@example.com", body);
     }
 
     [Fact]
@@ -124,5 +126,6 @@ public sealed class AuthAndCandidatesTests : IClassFixture<WebApplicationFactory
         var body = await response.Content.ReadAsStringAsync();
         Assert.DoesNotContain("devika@example.com", body);
     }
+
     private sealed record TokenResponse(string Token);
 }

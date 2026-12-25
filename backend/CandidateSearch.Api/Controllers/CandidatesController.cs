@@ -57,15 +57,35 @@ public sealed class CandidatesController(AppDbContext db) : ControllerBase
     }
 
     [HttpGet]
+    [HttpGet("search")]
     [ProducesResponseType(typeof(CandidateSearchResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<CandidateSearchResponse>> Search(
         [FromQuery] CandidateSearchQuery query,
-        CancellationToken ct)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] int? minAge = null,
+        [FromQuery] int? maxAge = null,
+        [FromQuery] DateOnly? createdFrom = null,
+        [FromQuery] DateOnly? createdTo = null,
+        [FromQuery] DateOnly? lastLoginFrom = null,
+        [FromQuery] DateOnly? lastLoginTo = null,
+        [FromQuery] string? sortBy = "createdAt",
+        [FromQuery] string? sortOrder = "desc",
+        CancellationToken ct = default)
     {
-        var limit = Math.Clamp(query.Limit, 1, 100);
+        // 1. Get logged-in candidate's ID from the JWT token
+        var sub = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!long.TryParse(sub, out var currentCandidateId))
+            return Unauthorized();
 
-        var q = db.Candidates.AsNoTracking().AsQueryable();
+        page = page < 1 ? 1 : page;
+        pageSize = Math.Clamp(pageSize > 0 ? pageSize : query.Limit, 1, 100);
+
+        // 2. Start query and EXCLUDE the logged-in user in PostgreSQL
+        var q = db.Candidates
+            .AsNoTracking()
+            .Where(c => c.Id != currentCandidateId);
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
@@ -75,16 +95,28 @@ public sealed class CandidatesController(AppDbContext db) : ControllerBase
                 c.Email.ToLower().Contains(term));
         }
 
+        // Multi-select education (supports comma-separated values like "B.Tech,M.Tech")
         if (!string.IsNullOrWhiteSpace(query.Education))
         {
-            var edu = query.Education.Trim();
-            q = q.Where(c => c.Education == edu);
+            var educations = query.Education
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .ToList();
+
+            if (educations.Count == 1)
+            {
+                var edu = educations[0];
+                q = q.Where(c => c.Education == edu);
+            }
+            else if (educations.Count > 1)
+            {
+                q = q.Where(c => educations.Contains(c.Education));
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(query.Location))
         {
-            var loc = query.Location.Trim();
-            q = q.Where(c => c.Location == loc);
+            var loc = query.Location.Trim().ToLower();
+            q = q.Where(c => c.Location.ToLower().Contains(loc));
         }
 
         if (!string.IsNullOrWhiteSpace(query.Gender))
@@ -93,25 +125,78 @@ public sealed class CandidatesController(AppDbContext db) : ControllerBase
             q = q.Where(c => c.Gender == gender);
         }
 
+        // Explicit DOB range (keeps compatibility with existing query DTO)
         if (query.MinDob.HasValue)
             q = q.Where(c => c.DateOfBirth >= query.MinDob.Value);
 
         if (query.MaxDob.HasValue)
             q = q.Where(c => c.DateOfBirth <= query.MaxDob.Value);
 
-        if (query.CursorCreatedAt.HasValue && query.CursorId.HasValue)
+        // Age range (minAge / maxAge from frontend)
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        if (minAge.HasValue && minAge.Value >= 0)
         {
-            var cTime = query.CursorCreatedAt.Value;
-            var cId = query.CursorId.Value;
-            q = q.Where(c =>
-                c.CreatedAt < cTime ||
-                (c.CreatedAt == cTime && c.Id < cId));
+            var latestDob = today.AddYears(-minAge.Value);
+            q = q.Where(c => c.DateOfBirth <= latestDob);
         }
 
-        var rows = await q
-            .OrderByDescending(c => c.CreatedAt)
-            .ThenByDescending(c => c.Id)
-            .Take(limit + 1)
+        if (maxAge.HasValue && maxAge.Value >= 0)
+        {
+            var earliestDob = today.AddYears(-(maxAge.Value + 1)).AddDays(1);
+            q = q.Where(c => c.DateOfBirth >= earliestDob);
+        }
+
+        // CreatedAt date range
+        if (createdFrom.HasValue)
+        {
+            var fromUtc = new DateTimeOffset(createdFrom.Value.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+            q = q.Where(c => c.CreatedAt >= fromUtc);
+        }
+
+        if (createdTo.HasValue)
+        {
+            var toExclusiveUtc = new DateTimeOffset(createdTo.Value.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+            q = q.Where(c => c.CreatedAt < toExclusiveUtc);
+        }
+
+        // LastLoginAt date range
+        if (lastLoginFrom.HasValue)
+        {
+            var fromUtc = new DateTimeOffset(lastLoginFrom.Value.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+            q = q.Where(c => c.LastLoginAt.HasValue && c.LastLoginAt.Value >= fromUtc);
+        }
+
+        if (lastLoginTo.HasValue)
+        {
+            var toExclusiveUtc = new DateTimeOffset(lastLoginTo.Value.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+            q = q.Where(c => c.LastLoginAt.HasValue && c.LastLoginAt.Value < toExclusiveUtc);
+        }
+
+        // 3. Count ALL matching rows (excluding self) BEFORE paging
+        var totalCount = await q.CountAsync(ct);
+
+        // 4. Dynamic sorting
+        var isAsc = string.Equals(sortOrder, "asc", StringComparison.OrdinalIgnoreCase);
+        q = (sortBy?.ToLowerInvariant()) switch
+        {
+            "lastloginat" => isAsc
+                ? q.OrderBy(c => c.LastLoginAt).ThenBy(c => c.Id)
+                : q.OrderByDescending(c => c.LastLoginAt).ThenByDescending(c => c.Id),
+
+            // Age ascending = youngest first = latest DateOfBirth first
+            "age" => isAsc
+                ? q.OrderByDescending(c => c.DateOfBirth).ThenBy(c => c.Id)
+                : q.OrderBy(c => c.DateOfBirth).ThenByDescending(c => c.Id),
+
+            _ => isAsc
+                ? q.OrderBy(c => c.CreatedAt).ThenBy(c => c.Id)
+                : q.OrderByDescending(c => c.CreatedAt).ThenByDescending(c => c.Id)
+        };
+
+        // 5. Fetch the requested page
+        var items = await q
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .Select(c => new CandidateSummaryDto(
                 c.Id,
                 c.Email,
@@ -125,12 +210,14 @@ public sealed class CandidatesController(AppDbContext db) : ControllerBase
             ))
             .ToListAsync(ct);
 
-        var hasMore = rows.Count > limit;
-        var items = hasMore ? rows.Take(limit).ToList() : rows;
+        var hasMore = page * pageSize < totalCount;
         var last = items.LastOrDefault();
 
         return Ok(new CandidateSearchResponse(
             items,
+            page,
+            pageSize,
+            totalCount,
             hasMore ? last?.CreatedAt : null,
             hasMore ? last?.Id : null,
             hasMore

@@ -28,7 +28,10 @@ public sealed record CandidateSummaryDto(
 
 public sealed record CandidateSearchResponse(
     IReadOnlyList<CandidateSummaryDto> Items,
-    DateTimeOffset? NextCursorCreatedAt,
-    long? NextCursorId,
-    bool HasMore
+    int Page,
+    int PageSize,
+    int TotalCount,
+    DateTimeOffset? NextCursorCreatedAt = null,
+    long? NextCursorId = null,
+    bool HasMore = false
 );
