@@ -127,5 +127,31 @@ public sealed class AuthAndCandidatesTests : IClassFixture<WebApplicationFactory
         Assert.DoesNotContain("devika@example.com", body);
     }
 
+    [Fact]
+    public async Task CandidatesSearch_ExcludesSelfAndOtherTenantCandidates()
+    {
+        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new
+        {
+            email = "devika@example.com",
+            password = "Password@123"
+        });
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+        var auth = await loginResponse.Content.ReadFromJsonAsync<TokenResponse>();
+        Assert.NotNull(auth);
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            "/api/candidates?education=B.Tech&location=Kerala&limit=50");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", auth!.Token);
+
+        var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("devika@example.com", body);
+        Assert.DoesNotContain("tenantb.candidate@example.com", body);
+    }
+
     private sealed record TokenResponse(string Token);
 }
