@@ -126,15 +126,27 @@ export function SearchView({ token, onLogout }: Props) {
       </header>
 
       <form onSubmit={handleSubmit} className="filters">
-        <input type="number" placeholder="Min age" value={minAge} onChange={(e) => setMinAge(e.target.value)} />
-        <input type="number" placeholder="Max age" value={maxAge} onChange={(e) => setMaxAge(e.target.value)} />
-        <select value={gender} onChange={(e) => setGender(e.target.value)}>
-          <option value="">All genders</option>
-          <option value="Female">Female</option>
-          <option value="Male">Male</option>
-          <option value="Other">Other</option>
-        </select>
-        <input type="text" placeholder="Location" value={location} onChange={(e) => setLocation(e.target.value)} />
+        <label>
+          Min Age
+          <input type="number" placeholder="e.g. 20" value={minAge} onChange={(e) => setMinAge(e.target.value)} />
+        </label>
+        <label>
+          Max Age
+          <input type="number" placeholder="e.g. 30" value={maxAge} onChange={(e) => setMaxAge(e.target.value)} />
+        </label>
+        <label>
+          Gender
+          <select value={gender} onChange={(e) => setGender(e.target.value)}>
+            <option value="">All genders</option>
+            <option value="Female">Female</option>
+            <option value="Male">Male</option>
+            <option value="Other">Other</option>
+          </select>
+        </label>
+        <label>
+          Location
+          <input type="text" placeholder="e.g. Kerala" value={location} onChange={(e) => setLocation(e.target.value)} />
+        </label>
 
         <fieldset>
           <legend>Education</legend>
@@ -150,23 +162,43 @@ export function SearchView({ token, onLogout }: Props) {
           ))}
         </fieldset>
 
-        <label>Created From <input type="date" value={createdFrom} onChange={(e) => setCreatedFrom(e.target.value)} /></label>
-        <label>Created To <input type="date" value={createdTo} onChange={(e) => setCreatedTo(e.target.value)} /></label>
-        <label>Last Login From <input type="date" value={lastLoginFrom} onChange={(e) => setLastLoginFrom(e.target.value)} /></label>
-        <label>Last Login To <input type="date" value={lastLoginTo} onChange={(e) => setLastLoginTo(e.target.value)} /></label>
+        <label>
+          Created From
+          <input type="date" value={createdFrom} onChange={(e) => setCreatedFrom(e.target.value)} />
+        </label>
+        <label>
+          Created To
+          <input type="date" value={createdTo} onChange={(e) => setCreatedTo(e.target.value)} />
+        </label>
+        <label>
+          Last Login From
+          <input type="date" value={lastLoginFrom} onChange={(e) => setLastLoginFrom(e.target.value)} />
+        </label>
+        <label>
+          Last Login To
+          <input type="date" value={lastLoginTo} onChange={(e) => setLastLoginTo(e.target.value)} />
+        </label>
 
-        <select value={sortBy} onChange={(e) => setSortBy(e.target.value as "createdAt" | "lastLoginAt" | "age")}>
-          <option value="createdAt">Sort: Created At</option>
-          <option value="lastLoginAt">Sort: Last Login</option>
-          <option value="age">Sort: Age</option>
-        </select>
-        <select value={sortOrder} onChange={(e) => setSortOrder(e.target.value as "asc" | "desc")}>
-          <option value="desc">Descending</option>
-          <option value="asc">Ascending</option>
-        </select>
+        <label>
+          Sort By
+          <select value={sortBy} onChange={(e) => setSortBy(e.target.value as "createdAt" | "lastLoginAt" | "age")}>
+            <option value="createdAt">Created At</option>
+            <option value="lastLoginAt">Last Login</option>
+            <option value="age">Age</option>
+          </select>
+        </label>
+        <label>
+          Order
+          <select value={sortOrder} onChange={(e) => setSortOrder(e.target.value as "asc" | "desc")}>
+            <option value="desc">Descending</option>
+            <option value="asc">Ascending</option>
+          </select>
+        </label>
 
-        <button type="submit" disabled={loading}>Search</button>
-        <button type="button" onClick={handleReset} disabled={loading}>Reset</button>
+        <div className="filter-actions">
+          <button type="submit" disabled={loading}>Search</button>
+          <button type="button" onClick={handleReset} disabled={loading}>Reset</button>
+        </div>
       </form>
 
       {loading && <p className="status">Loading candidates...</p>}
