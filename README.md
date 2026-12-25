@@ -1,23 +1,33 @@
-# Candidate Search Backend API
+# Candidate Search Application
 
-Multi-tenant candidate search and authentication backend built with **ASP.NET Core (.NET 8)**, **Entity Framework Core 8**, **PostgreSQL 17**, and **JWT authentication**.
+A full-stack Candidate Search application built with **ASP.NET Core**, **PostgreSQL (Entity Framework Core)**, and **React (Vite + TypeScript)**.
+
+## Features
+
+- **Authentication:** JWT-based login (`/api/auth/login`) and protected candidate endpoints (`/api/candidates/me`, `/api/candidates`).
+- **Self-Exclusion:** Logged-in candidates are automatically excluded from search results and total counts.
+- **Filtering & Sorting:**
+  - Multi-select education filter (e.g., `B.Tech,M.Tech`)
+  - Age range (`minAge`, `maxAge`) and DOB bounds
+  - Gender and case-insensitive location search
+  - `createdAt` and `lastLoginAt` date ranges
+  - Dynamic sorting (`createdAt`, `lastLoginAt`, `age`) in ascending or descending order
+- **Pagination:** Page-based pagination with accurate `totalCount` computed prior to paging.
+- **Frontend UI:** Responsive React/TypeScript search view with automatic age calculation from `dateOfBirth`.
 
 ## Tech Stack
-- .NET 8 / ASP.NET Core Web API
-- Entity Framework Core 8 + Npgsql (PostgreSQL 17)
-- JWT Bearer Authentication
-- xUnit + `WebApplicationFactory` integration tests
 
-## API Endpoints
-| Method | Endpoint | Auth | Description |
-| :--- | :--- | :---: | :--- |
-| `POST` | `/api/auth/register` | No | Register a candidate (`409 Conflict` on duplicate email) |
-| `POST` | `/api/auth/login` | No | Authenticate and receive a JWT |
-| `GET` | `/api/candidates/me` | Yes | Fetch the authenticated candidate's profile |
-| `GET` | `/api/candidates` | Yes | Search tenant-scoped candidates with filters and cursor pagination |
+- **Backend:** ASP.NET Core (.NET 8), Entity Framework Core, PostgreSQL
+- **Frontend:** React, Vite, TypeScript
+- **Testing:** xUnit, `Microsoft.AspNetCore.Mvc.Testing`
 
-## Setup & Running Locally
-1. Ensure **PostgreSQL 17** is running and configure your connection string and JWT settings in `backend/CandidateSearch.Api/appsettings.Development.json`.
-2. Apply database migrations:
-   ```powershell
-   dotnet ef database update --project .\backend\CandidateSearch.Api
+## Getting Started
+
+### Prerequisites
+- .NET 8 SDK
+- Node.js & npm
+- PostgreSQL 17
+
+### 1. Run the Backend
+```powershell
+dotnet run --project .\backend\CandidateSearch.Api
