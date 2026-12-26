@@ -3,6 +3,20 @@ import { searchCandidates, type CandidateItem } from "../api/candidatesApi";
 
 const EDUCATION_OPTIONS = ["B.Tech", "M.Tech", "MBA", "MCA", "PhD"];
 
+const DEFAULT_FILTERS = {
+  minAge: "",
+  maxAge: "",
+  gender: "",
+  location: "",
+  education: [] as string[],
+  createdFrom: "",
+  createdTo: "",
+  lastLoginFrom: "",
+  lastLoginTo: "",
+  sortBy: "createdAt" as "createdAt" | "lastLoginAt" | "age",
+  sortOrder: "desc" as "asc" | "desc",
+};
+
 function calculateAge(dateOfBirth?: string | null): number | null {
   if (!dateOfBirth) return null;
 
@@ -52,25 +66,39 @@ export function SearchView({ token, onLogout }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function runSearch(targetPage = page) {
+  async function runSearch(targetPage = page, override?: typeof DEFAULT_FILTERS) {
     setLoading(true);
     setError(null);
     try {
+      const f = override ?? {
+        minAge,
+        maxAge,
+        gender,
+        location,
+        education,
+        createdFrom,
+        createdTo,
+        lastLoginFrom,
+        lastLoginTo,
+        sortBy,
+        sortOrder,
+      };
+
       const data = await searchCandidates(
         {
           page: targetPage,
           pageSize,
-          minAge,
-          maxAge,
-          gender,
-          location,
-          education,
-          createdFrom,
-          createdTo,
-          lastLoginFrom,
-          lastLoginTo,
-          sortBy,
-          sortOrder,
+          minAge: f.minAge,
+          maxAge: f.maxAge,
+          gender: f.gender,
+          location: f.location,
+          education: f.education,
+          createdFrom: f.createdFrom,
+          createdTo: f.createdTo,
+          lastLoginFrom: f.lastLoginFrom,
+          lastLoginTo: f.lastLoginTo,
+          sortBy: f.sortBy,
+          sortOrder: f.sortOrder,
         },
         token,
         onLogout
@@ -102,18 +130,18 @@ export function SearchView({ token, onLogout }: Props) {
   }
 
   function handleReset() {
-    setMinAge("");
-    setMaxAge("");
-    setGender("");
-    setLocation("");
-    setEducation([]);
-    setCreatedFrom("");
-    setCreatedTo("");
-    setLastLoginFrom("");
-    setLastLoginTo("");
-    setSortBy("createdAt");
-    setSortOrder("desc");
-    setTimeout(() => runSearch(1), 0);
+    setMinAge(DEFAULT_FILTERS.minAge);
+    setMaxAge(DEFAULT_FILTERS.maxAge);
+    setGender(DEFAULT_FILTERS.gender);
+    setLocation(DEFAULT_FILTERS.location);
+    setEducation(DEFAULT_FILTERS.education);
+    setCreatedFrom(DEFAULT_FILTERS.createdFrom);
+    setCreatedTo(DEFAULT_FILTERS.createdTo);
+    setLastLoginFrom(DEFAULT_FILTERS.lastLoginFrom);
+    setLastLoginTo(DEFAULT_FILTERS.lastLoginTo);
+    setSortBy(DEFAULT_FILTERS.sortBy);
+    setSortOrder(DEFAULT_FILTERS.sortOrder);
+    runSearch(1, DEFAULT_FILTERS);
   }
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));

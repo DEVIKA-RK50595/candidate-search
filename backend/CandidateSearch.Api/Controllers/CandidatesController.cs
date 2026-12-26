@@ -175,13 +175,17 @@ public sealed class CandidatesController(AppDbContext db) : ControllerBase
         // 3. Count ALL matching rows (excluding self) BEFORE paging
         var totalCount = await q.CountAsync(ct);
 
-        // 4. Dynamic sorting
+        // 4. Dynamic sorting (keeps NULL LastLoginAt values at the end for both asc and desc)
         var isAsc = string.Equals(sortOrder, "asc", StringComparison.OrdinalIgnoreCase);
         q = (sortBy?.ToLowerInvariant()) switch
         {
             "lastloginat" => isAsc
-                ? q.OrderBy(c => c.LastLoginAt).ThenBy(c => c.Id)
-                : q.OrderByDescending(c => c.LastLoginAt).ThenByDescending(c => c.Id),
+                ? q.OrderByDescending(c => c.LastLoginAt.HasValue)
+                    .ThenBy(c => c.LastLoginAt)
+                    .ThenBy(c => c.Id)
+                : q.OrderByDescending(c => c.LastLoginAt.HasValue)
+                    .ThenByDescending(c => c.LastLoginAt)
+                    .ThenByDescending(c => c.Id),
 
             // Age ascending = youngest first = latest DateOfBirth first
             "age" => isAsc
