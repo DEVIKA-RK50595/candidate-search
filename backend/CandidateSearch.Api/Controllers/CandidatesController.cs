@@ -95,21 +95,37 @@ public sealed class CandidatesController(AppDbContext db) : ControllerBase
                 c.Email.ToLower().Contains(term));
         }
 
-        // Multi-select education (supports comma-separated values like "B.Tech,M.Tech")
+        // Multi-select education (normalized so "BTech", "b.tech", "B. Tech" match "B.Tech")
         if (!string.IsNullOrWhiteSpace(query.Education))
         {
-            var educations = query.Education
+            var normalizedEducations = query.Education
                 .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(NormalizeEducation)
+                .Where(e => e.Length > 0)
+                .Distinct()
                 .ToList();
 
-            if (educations.Count == 1)
+            if (normalizedEducations.Count == 1)
             {
-                var edu = educations[0];
-                q = q.Where(c => c.Education == edu);
+                var edu = normalizedEducations[0];
+                q = q.Where(c =>
+                    c.Education != null &&
+                    c.Education
+                        .ToLower()
+                        .Replace(".", "")
+                        .Replace(" ", "")
+                        .Replace("-", "") == edu);
             }
-            else if (educations.Count > 1)
+            else if (normalizedEducations.Count > 1)
             {
-                q = q.Where(c => educations.Contains(c.Education));
+                q = q.Where(c =>
+                    c.Education != null &&
+                    normalizedEducations.Contains(
+                        c.Education
+                            .ToLower()
+                            .Replace(".", "")
+                            .Replace(" ", "")
+                            .Replace("-", "")));
             }
         }
 
@@ -227,4 +243,12 @@ public sealed class CandidatesController(AppDbContext db) : ControllerBase
             hasMore
         ));
     }
+
+    private static string NormalizeEducation(string value) =>
+        value
+            .Trim()
+            .ToLowerInvariant()
+            .Replace(".", string.Empty)
+            .Replace(" ", string.Empty)
+            .Replace("-", string.Empty);
 }
